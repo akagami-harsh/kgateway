@@ -1,0 +1,77 @@
+# Example: MCP Authentication with JWKS Auto-Discovery
+#
+# This example demonstrates the new JWKS auto-discovery feature (Issue #13042).
+# Instead of manually specifying the JWKS path, you can just provide the issuer URL
+# and the gateway will auto-discover the jwks_uri from the OAuth 2.0 Authorization
+# Server Metadata endpoint (/.well-known/oauth-authorization-server) as defined in RFC 8414.
+#
+# The gateway will also fall back to OpenID Connect Discovery (/.well-known/openid-configuration)
+# if the OAuth 2.0 metadata endpoint is not available.
+
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: mcp-auth-auto-discovery
+  namespace: default
+spec:
+  targetRefs:
+    - name: mcp-backend
+      kind: AgentgatewayBackend
+      group: agentgateway.dev
+  backend:
+    mcp:
+      authentication:
+        # Issuer URL - the gateway will auto-discover the jwks_uri from this issuer's
+        # /.well-known/oauth-authorization-server or /.well-known/openid-configuration endpoint
+        issuer: https://auth.example.com
+        
+        # Audiences for JWT validation
+        audiences:
+          - "account"
+          - "mcp-api"
+        
+        # Provider type (optional)
+        provider: Keycloak
+        
+        # Authentication mode (optional, defaults to Optional)
+        mode: Strict
+        
+        # Resource metadata for MCP protocol (optional)
+        resourceMetadata:
+          resource: http://mcp-backend.default.svc.cluster.local/mcp
+          scopesSupported: '["tools/call/*"]'
+          bearerMethodsSupported: '["header"]'
+
+---
+# For comparison, here's the traditional explicit JWKS configuration:
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: mcp-auth-explicit-jwks
+  namespace: default
+spec:
+  targetRefs:
+    - name: mcp-backend
+      kind: AgentgatewayBackend
+      group: agentgateway.dev
+  backend:
+    mcp:
+      authentication:
+        issuer: https://auth.example.com
+        audiences:
+          - "account"
+        
+        # Explicit JWKS configuration - required if auto-discovery is not used
+        jwks:
+          # Path to the JWKS endpoint
+          jwksPath: "/realms/mcp/protocol/openid-connect/certs"
+          
+          # Backend reference for the JWKS server
+          backendRef:
+            name: auth-server
+            namespace: default
+            kind: Service
+          
+          # Cache duration for JWKS (optional, default: 5m)
+          cacheDuration: 10m
