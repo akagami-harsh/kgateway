@@ -63,6 +63,7 @@ func MergeTrafficPolicies(
 		mergeURLRewrite,
 		mergeAPIKeyAuth,
 		mergeOAuth,
+		mergeFaultInjection,
 	}
 
 	for _, mergeFunc := range mergeFuncs {
@@ -708,4 +709,21 @@ func defaultMerge[T any](
 	default:
 		logger.Warn("unsupported merge strategy for policy", "strategy", opts.Strategy, "policy", p2Ref, "field", fieldName)
 	}
+}
+
+// mergeFaultInjection merges fault injection configuration between two TrafficPolicies.
+// It uses the default merge strategy which supports both shallow and deep merge semantics.
+func mergeFaultInjection(
+	p1, p2 *TrafficPolicy,
+	p2Ref *ir.AttachedPolicyRef,
+	p2MergeOrigins ir.MergeOrigins,
+	opts policy.MergeOptions,
+	mergeOrigins ir.MergeOrigins,
+	_ TrafficPolicyMergeOpts,
+) {
+	accessor := fieldAccessor[faultInjectionIR]{
+		Get: func(spec *trafficPolicySpecIr) *faultInjectionIR { return spec.faultInjection },
+		Set: func(spec *trafficPolicySpecIr, val *faultInjectionIR) { spec.faultInjection = val },
+	}
+	defaultMerge(p1, p2, p2Ref, p2MergeOrigins, opts, mergeOrigins, accessor, "faultInjection")
 }

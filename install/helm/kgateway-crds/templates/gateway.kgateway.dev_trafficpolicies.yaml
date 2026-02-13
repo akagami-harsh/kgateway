@@ -881,6 +881,73 @@ spec:
                     be set
                   rule: '[has(self.extensionRef),has(self.disable)].filter(x,x==true).size()
                     == 1'
+              faultInjection:
+                description: |-
+                  FaultInjection specifies fault injection configuration for chaos engineering testing.
+                  When set, faults can be injected into matching requests to test system resilience.
+                  NOTE: This field is only honored for HTTPRoute targets.
+                properties:
+                  abort:
+                    description: Abort specifies an abort to return instead of forwarding
+                      the request.
+                    properties:
+                      httpStatus:
+                        description: |-
+                          HTTPStatus is the HTTP status code to return to the caller.
+                          Must be a valid HTTP status code (200-599).
+                        format: int32
+                        maximum: 599
+                        minimum: 200
+                        type: integer
+                      percentage:
+                        default: 100
+                        description: |-
+                          Percentage of requests to abort.
+                          Must be between 0 and 100 inclusive.
+                          Defaults to 100 if not specified.
+                        format: int32
+                        maximum: 100
+                        minimum: 0
+                        type: integer
+                    required:
+                    - httpStatus
+                    type: object
+                  delay:
+                    description: Delay specifies a delay to inject before forwarding
+                      the request.
+                    properties:
+                      fixedDelay:
+                        description: FixedDelay is the duration to delay the request.
+                        type: string
+                        x-kubernetes-validations:
+                        - message: invalid duration value
+                          rule: matches(self, '^([0-9]{1,5}(h|m|s|ms)){1,4}$')
+                        - message: delay must be between 1ms and 1h
+                          rule: duration(self) >= duration('1ms') && duration(self)
+                            <= duration('1h')
+                      percentage:
+                        default: 100
+                        description: |-
+                          Percentage of requests to apply the delay to.
+                          Must be between 0 and 100 inclusive.
+                          Defaults to 100 if not specified.
+                        format: int32
+                        maximum: 100
+                        minimum: 0
+                        type: integer
+                    required:
+                    - fixedDelay
+                    type: object
+                  disable:
+                    description: |-
+                      Disable the fault injection filter.
+                      Can be used to disable fault injection policies applied at a higher level.
+                    type: object
+                type: object
+                x-kubernetes-validations:
+                - message: at least one of the fields in [delay abort] must be set
+                  rule: '[has(self.delay),has(self.abort)].filter(x,x==true).size()
+                    >= 1'
               headerModifiers:
                 description: HeaderModifiers defines the policy to modify request
                   and response headers.

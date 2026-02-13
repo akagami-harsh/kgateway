@@ -150,6 +150,12 @@ type TrafficPolicySpec struct {
 	// malicious social engineering.
 	// +optional
 	OAuth2 *OAuth2Policy `json:"oauth2,omitempty"`
+
+	// FaultInjection specifies fault injection configuration for chaos engineering testing.
+	// When set, faults can be injected into matching requests to test system resilience.
+	// NOTE: This field is only honored for HTTPRoute targets.
+	// +optional
+	FaultInjection *FaultInjection `json:"faultInjection,omitempty"`
 }
 
 // URLRewrite specifies URL rewrite rules using regular expressions.
@@ -353,6 +359,61 @@ type RateLimitDescriptor struct {
 	// +required
 	// +kubebuilder:validation:MinItems=1
 	Entries []RateLimitDescriptorEntry `json:"entries"`
+}
+
+// FaultInjection defines fault injection configuration for chaos engineering.
+// It allows injecting delays and/or aborts into HTTP requests.
+// +kubebuilder:validation:AtLeastOneOf=delay;abort
+type FaultInjection struct {
+	// Delay specifies a delay to inject before forwarding the request.
+	// +optional
+	Delay *FaultInjectionDelay `json:"delay,omitempty"`
+
+	// Abort specifies an abort to return instead of forwarding the request.
+	// +optional
+	Abort *FaultInjectionAbort `json:"abort,omitempty"`
+
+	// Disable the fault injection filter.
+	// Can be used to disable fault injection policies applied at a higher level.
+	// +optional
+	Disable *shared.PolicyDisable `json:"disable,omitempty"`
+}
+
+// FaultInjectionDelay specifies delay fault injection parameters.
+type FaultInjectionDelay struct {
+	// FixedDelay is the duration to delay the request.
+	// +required
+	// +kubebuilder:validation:XValidation:rule="matches(self, '^([0-9]{1,5}(h|m|s|ms)){1,4}$')",message="invalid duration value"
+	// +kubebuilder:validation:XValidation:rule="duration(self) >= duration('1ms') && duration(self) <= duration('1h')",message="delay must be between 1ms and 1h"
+	FixedDelay metav1.Duration `json:"fixedDelay"`
+
+	// Percentage of requests to apply the delay to.
+	// Must be between 0 and 100 inclusive.
+	// Defaults to 100 if not specified.
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=100
+	// +kubebuilder:default=100
+	Percentage *int32 `json:"percentage,omitempty"`
+}
+
+// FaultInjectionAbort specifies abort fault injection parameters.
+type FaultInjectionAbort struct {
+	// HTTPStatus is the HTTP status code to return to the caller.
+	// Must be a valid HTTP status code (200-599).
+	// +required
+	// +kubebuilder:validation:Minimum=200
+	// +kubebuilder:validation:Maximum=599
+	HTTPStatus int32 `json:"httpStatus"`
+
+	// Percentage of requests to abort.
+	// Must be between 0 and 100 inclusive.
+	// Defaults to 100 if not specified.
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=100
+	// +kubebuilder:default=100
+	Percentage *int32 `json:"percentage,omitempty"`
 }
 
 // RateLimitDescriptorEntryType defines the type of a rate limit descriptor entry.

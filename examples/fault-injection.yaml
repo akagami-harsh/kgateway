@@ -1,0 +1,87 @@
+# Example: Delay Fault Injection
+# This policy injects a 2 second delay into 50% of requests to test timeout handling
+---
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: TrafficPolicy
+metadata:
+  name: fault-injection-delay
+  namespace: default
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: my-app-route
+  faultInjection:
+    delay:
+      fixedDelay: "2s"
+      percentage: 50
+---
+# Example: Abort Fault Injection
+# This policy returns HTTP 503 for 10% of requests to test error handling
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: TrafficPolicy
+metadata:
+  name: fault-injection-abort
+  namespace: default
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: my-app-route
+  faultInjection:
+    abort:
+      httpStatus: 503
+      percentage: 10
+---
+# Example: Combined Delay and Abort
+# This policy injects both delays and aborts to test overall resilience
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: TrafficPolicy
+metadata:
+  name: fault-injection-combined
+  namespace: default
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: my-app-route
+  faultInjection:
+    delay:
+      fixedDelay: "1s"
+      percentage: 30
+    abort:
+      httpStatus: 500
+      percentage: 5
+---
+# Example: Gateway-Level Fault Injection with Route Override
+# Apply fault injection at gateway level, but allow specific routes to disable it
+#
+# Gateway-level policy (applies to all routes)
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: TrafficPolicy
+metadata:
+  name: gateway-chaos-policy
+  namespace: default
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: my-gateway
+  faultInjection:
+    delay:
+      fixedDelay: "500ms"
+      percentage: 20
+---
+# Route-level override (disables fault injection for critical routes)
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: TrafficPolicy
+metadata:
+  name: health-route-no-chaos
+  namespace: default
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: health-check-route
+  faultInjection:
+    disable: {}
